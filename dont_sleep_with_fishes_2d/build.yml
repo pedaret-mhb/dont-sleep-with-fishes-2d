@@ -1,0 +1,166 @@
+name: Build Windows Executable
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install pygame pyinstaller
+      
+      - name: Build with PyInstaller
+        working-directory: ./dont_sleep_with_fishes_2d
+        run: |
+          pyinstaller --noconfirm --clean --name DontSleepWithTheFishes ^
+            --add-data "src;src" ^
+            --add-data "README.md;." ^
+            --hidden-import pygame ^
+            --hidden-import pygame.mixer ^
+            --hidden-import json ^
+            --hidden-import random ^
+            --hidden-import math ^
+            --hidden-import os ^
+            --hidden-import sys ^
+            --hidden-import dataclasses ^
+            --hidden-import enum ^
+            --hidden-import typing ^
+            --hidden-import platformdirs ^
+            --collect-all pygame ^
+            --windowed ^
+            src/main.py
+      
+      - name: Create portable package
+        working-directory: ./dont_sleep_with_fishes_2d
+        run: |
+          mkdir dist\DontSleepWithTheFishes_Portable
+          copy dist\DontSleepWithTheFishes\DontSleepWithTheFishes.exe dist\DontSleepWithTheFishes_Portable\
+          copy README.md dist\DontSleepWithTheFishes_Portable\
+          
+          echo Don't Sleep With The Fishes 2D - Portable Edition (Windows) > dist\DontSleepWithTheFishes_Portable\README.txt
+          echo ====================================================== >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo. >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo CONTROLS: >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo   F - Go fishing >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo   W - Collect salt water >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo   P - Purify water (needs fire + container) >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo   C - Open crafting menu >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo   I - Open inventory >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo   S - Sleep (at night or when tired) >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo   ESC - Pause menu >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo   F5 - Quick save >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo   F9 - Quick load >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo. >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo HOW TO PLAY: >> dist\DontSleepWithTheFishes_Portable\README.txt
+          echo   Double-click DontSleepWithTheFishes.exe >> dist\DontSleepWithTheFishes_Portable\README.txt
+          
+          cd dist
+          powershell -Command "Compress-Archive -Path 'DontSleepWithTheFishes_Portable\*' -DestinationPath 'DontSleepWithTheFishes_Portable_Windows.zip' -Force"
+      
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DontSleepWithTheFishes-Windows
+          path: dont_sleep_with_fishes_2d/dist/DontSleepWithTheFishes_Portable_Windows.zip
+          retention-days: 30
+      
+      - name: Create Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dont_sleep_with_fishes_2d/dist/DontSleepWithTheFishes_Portable_Windows.zip
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-dev libsdl2-dev libsdl2-mixer-dev libsdl2-image-dev libsdl2-ttf-dev libfreetype6-dev libportmidi-dev
+      
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install pygame pyinstaller
+      
+      - name: Build with PyInstaller
+        working-directory: ./dont_sleep_with_fishes_2d
+        run: |
+          pyinstaller --noconfirm --clean --name DontSleepWithTheFishes \
+            --add-data "src:src" \
+            --add-data "README.md:." \
+            --hidden-import pygame \
+            --hidden-import pygame.mixer \
+            --hidden-import json \
+            --hidden-import random \
+            --hidden-import math \
+            --hidden-import os \
+            --hidden-import sys \
+            --hidden-import dataclasses \
+            --hidden-import enum \
+            --hidden-import typing \
+            --hidden-import platformdirs \
+            --collect-all pygame \
+            --console \
+            src/main.py
+      
+      - name: Create portable package
+        working-directory: ./dont_sleep_with_fishes_2d
+        run: |
+          mkdir -p dist/DontSleepWithTheFishes_Portable
+          cp dist/DontSleepWithTheFishes/DontSleepWithTheFishes dist/DontSleepWithTheFishes_Portable/
+          cp README.md dist/DontSleepWithTheFishes_Portable/
+          
+          printf "Don't Sleep With The Fishes 2D - Portable Edition (Linux)\n=========================================================\n\nCONTROLS:\n  F - Go fishing\n  W - Collect salt water\n  P - Purify water (needs fire + container)\n  C - Open crafting menu\n  I - Open inventory\n  S - Sleep (at night or when tired)\n  ESC - Pause menu\n  F5 - Quick save\n  F9 - Quick load\n\nHOW TO RUN:\n  chmod +x DontSleepWithTheFishes\n  ./DontSleepWithTheFishes\n" > dist/DontSleepWithTheFishes_Portable/README.txt
+          
+          cd dist
+          zip -r DontSleepWithTheFishes_Portable_Linux.zip DontSleepWithTheFishes_Portable/
+      
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DontSleepWithTheFishes-Linux
+          path: dont_sleep_with_fishes_2d/dist/DontSleepWithTheFishes_Portable_Linux.zip
+          retention-days: 30
+      
+      - name: Create Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dont_sleep_with_fishes_2d/dist/DontSleepWithTheFishes_Portable_Linux.zip
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
