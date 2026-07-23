@@ -1,0 +1,2 @@
+# Requirements for Don't Sleep With The Fishes 2D
+pygame>=2.5.0
